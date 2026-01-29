@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'store_screen.dart';
 import 'news_screen.dart';
+import 'library_screen.dart';
 import 'wishlist_screen.dart';
 import 'more_screen.dart';
 
@@ -16,6 +17,7 @@ class _MainScreenState extends State<MainScreen> {
   static final List<Widget> _screen = [
     StoreScreen(),
     NewsScreen(),
+    LibraryPage(),
     WishlistScreen(),
     MoreScreen(),
   ];
@@ -36,6 +38,10 @@ class _MainScreenState extends State<MainScreen> {
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.store), label: 'Store'),
           BottomNavigationBarItem(icon: Icon(Icons.newspaper), label: 'News'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.library_books),
+            label: 'Library',
+          ),
           BottomNavigationBarItem(
             icon: Icon(Icons.favorite),
             label: 'Wishlist',

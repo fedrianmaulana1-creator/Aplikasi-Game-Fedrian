@@ -1,106 +1,127 @@
 import 'package:flutter/material.dart';
-
-const List<Map<String, dynamic>> newsData = [
-  {
-    'image': 'assets/images/gtavi.jpg',
-    'title': 'Rockstar mengundang kontroversi dengan pengumuman GTA VI',
-    'developer': 'Rockstar Games',
-    'date': '20 Nov 2025',
-  },
-  {
-    'image': 'assets/images/baldurs_gate.jpg',
-    'title': 'Baldur dengan pacth baru menghadirkan konten epik',
-    'developer': 'Larian Studios',
-    'date': '17 Oct 2025',
-  },
-  {
-    'image': 'assets/images/ghost.jpg',
-    'title': 'Ghosr of yotei mengalahkan ghost of tsushima dalam fitur',
-    'developer': 'Sucker Punch Productions',
-    'date': '30 Sep 2025',
-  },
-  {
-    'image': 'assets/images/Wukong.jpeg',
-    'title': 'Game yang diremehkan Black Myth Wukong raih sukses besar',
-    'developer': 'Game Science',
-    'date': '25 Aug 2025',
-  },
-];
+import 'package:get/get.dart';
+import 'package:app_game_fedrian/controllers/news_controller.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 class NewsScreen extends StatelessWidget {
   const NewsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const Color darkBg = Color(0xFF1B2838);
-    const Color cardBg = Color(0xFF28384A);
+    final NewsController controller = Get.put(NewsController());
+
+    const Color darkBg = Color(0xFF171A21);
+    const Color cardBg = Color(0xFF1B2838);
 
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
         title: const Text(
-          'Berita Game Terbaru',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          'BERITA GAME',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
         ),
         backgroundColor: darkBg,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Memuat ulang berita...')),
-              );
-            },
+            onPressed: () => controller.fetchNews(),
           ),
         ],
       ),
-
-      body: ListView.builder(
-        itemCount: newsData.length,
-        itemBuilder: (context, index) {
-          final article = newsData[index];
-          return Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 6.0,
-            ),
-            child: _NewsCard(article: article, cardColor: cardBg),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFF1A9FFF)),
           );
-        },
-      ),
+        }
+
+        if (controller.newsList.isEmpty) {
+          return const Center(
+            child: Text(
+              "Belum ada berita hari ini",
+              style: TextStyle(color: Colors.white24),
+            ),
+          );
+        }
+
+        return AnimationLimiter(
+          child: ListView.builder(
+            physics: const BouncingScrollPhysics(),
+            itemCount: controller.newsList.length,
+            itemBuilder: (context, index) {
+              final article = controller.newsList[index];
+
+              return AnimationConfiguration.staggeredList(
+                position: index,
+                duration: const Duration(milliseconds: 500),
+                child: SlideAnimation(
+                  verticalOffset: 50.0,
+                  child: FadeInAnimation(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0,
+                        vertical: 8.0,
+                      ),
+                      child: _NewsCard(
+                        title: article.title,
+                        image: article.imageUrl,
+                        dev: article.developer,
+                        date: article.date,
+                        cardColor: cardBg,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      }),
     );
   }
 }
 
 class _NewsCard extends StatelessWidget {
-  final Map<String, dynamic> article;
+  final String title, image, dev, date;
   final Color cardColor;
 
-  const _NewsCard({required this.article, required this.cardColor});
+  const _NewsCard({
+    required this.title,
+    required this.image,
+    required this.dev,
+    required this.date,
+    required this.cardColor,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final String image = article['image'];
-    final String title = article['title'];
-    final String dev = article['developer'];
-    final String date = article['date'];
-
     return GestureDetector(
       onTap: () {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Membuka berita: $title')));
+        Get.snackbar(
+          "News",
+          "Membuka: $title",
+          colorText: Colors.white,
+          backgroundColor: Colors.black54,
+          snackPosition: SnackPosition.BOTTOM,
+        );
       },
-      child: Container(
+
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
           color: cardColor,
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(12.0),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.3),
-              blurRadius: 3,
-              offset: const Offset(0, 2),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -109,62 +130,63 @@ class _NewsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             ClipRRect(
-              borderRadius: BorderRadius.circular(4.0),
-              child: SizedBox(
-                height: 140,
+              borderRadius: BorderRadius.circular(8.0),
+              child: CachedNetworkImage(
+                imageUrl: image,
+                height: 160,
                 width: double.infinity,
-                child: Image.asset(
-                  image,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey.shade800,
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.camera_alt_outlined,
-                        color: Colors.white70,
-                      ),
-                    );
-                  },
+                fit: BoxFit.cover,
+                httpHeaders: const {'User-Agent': 'Mozilla/5.0'},
+                placeholder: (context, url) => Container(
+                  height: 160,
+                  color: Colors.white10,
+                  child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+                errorWidget: (context, url, error) => Container(
+                  height: 160,
+                  color: Colors.grey.shade900,
+                  child: const Icon(Icons.broken_image, color: Colors.white24),
                 ),
               ),
             ),
-
-            const SizedBox(height: 10),
-
+            const SizedBox(height: 12),
             Text(
               title,
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
+                height: 1.3,
               ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-
-            const SizedBox(height: 5),
+            const SizedBox(height: 10),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Icon(
-                  Icons.people_alt_outlined,
-                  size: 12,
-                  color: Colors.grey,
-                ),
-                const SizedBox(width: 4),
-                RichText(
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.blueGrey.shade300,
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.person_outline,
+                      size: 14,
+                      color: Color(0xFF1A9FFF),
                     ),
-                    children: <TextSpan>[
-                      TextSpan(
-                        text: dev,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                    const SizedBox(width: 5),
+                    Text(
+                      dev,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
                       ),
-                      const TextSpan(text: ' | '),
-                      TextSpan(text: date),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
+                Text(
+                  date,
+                  style: const TextStyle(fontSize: 12, color: Colors.white38),
                 ),
               ],
             ),

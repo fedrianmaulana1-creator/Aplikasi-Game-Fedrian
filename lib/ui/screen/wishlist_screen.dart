@@ -1,184 +1,219 @@
+import 'package:app_game_fedrian/models/game_model.dart';
+import 'package:app_game_fedrian/ui/screen/game_detail_page.dart';
 import 'package:flutter/material.dart';
-
-const List<Map<String, dynamic>> wishlistItemsData = [
-  {
-    'image': 'assets/images/final.jpg',
-    'title': 'Final Fantasy XVI Remake',
-    'originalPrice': 59.99,
-    'discountedPrice': 59.99,
-  },
-  {
-    'image': 'assets/images/kimetsu.jpg',
-    'title': 'Kimetsu no Yaiba: Hinokami Keppuutan 2',
-    'originalPrice': 41.00,
-    'discountedPrice': 34.99,
-  },
-  {
-    'image': 'assets/images/ghost.jpg',
-    'title': 'Ghost of Yotei',
-    'originalPrice': 100.00,
-    'discountedPrice': 54.00,
-  },
-  {
-    'image': 'assets/images/Wukong.jpeg',
-    'title': 'Black Myth: Wukong',
-    'originalPrice': 59.99,
-    'discountedPrice': 39.00,
-  },
-];
+import 'package:get/get.dart';
+import 'package:app_game_fedrian/controllers/wishlist_controller.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 class WishlistScreen extends StatelessWidget {
   const WishlistScreen({super.key});
-  String _toRupiah(double usdPrice) {
-    const double rate = 15000.0;
-    final int rpValue = (usdPrice * rate).round();
-    final String formatted = rpValue.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
+
+  String _toRupiah(double price) {
+    if (price == 0) return "Free to Play";
+    final String formatted = price
+        .toStringAsFixed(0)
+        .replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (m) => '${m[1]}.',
+        );
     return 'Rp $formatted';
   }
 
   @override
   Widget build(BuildContext context) {
-    const Color steamDark = Color(0xFF1B2838);
+    final WishlistController controller = Get.find<WishlistController>();
+
     return Scaffold(
-      backgroundColor: steamDark,
+      backgroundColor: const Color(0xFF171A21),
       appBar: AppBar(
         title: const Text(
-          'Wishlist Saya',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          "WISHLIST",
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        backgroundColor: steamDark,
+        backgroundColor: const Color(0xFF171A21),
+        foregroundColor: Colors.white,
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.sort, color: Colors.white),
-            onPressed: () {},
-          ),
-        ],
       ),
-      body: ListView.builder(
-        itemCount: wishlistItemsData.length,
-        itemBuilder: (context, index) {
-          final item = wishlistItemsData[index];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 1.0),
-            child: _buildWishlistItem(context, item),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFF1A9FFF)),
+          );
+        }
+
+        if (controller.wishlistItems.isEmpty) {
+          return _buildEmptyWishlist();
+        }
+
+        return AnimationLimiter(
+          child: ListView.builder(
+            physics: const BouncingScrollPhysics(),
+            itemCount: controller.wishlistItems.length,
+            itemBuilder: (context, index) {
+              final data = controller.wishlistItems[index];
+              final game = data['games'];
+
+              if (game == null) return const SizedBox();
+
+              return AnimationConfiguration.staggeredList(
+                position: index,
+                duration: const Duration(milliseconds: 500),
+                child: SlideAnimation(
+                  verticalOffset: 50.0,
+                  child: FadeInAnimation(
+                    child: _buildWishlistItem(
+                      context,
+                      game,
+                      controller,
+                      key: ValueKey(game['id']),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildWishlistItem(
+    BuildContext context,
+    dynamic game,
+    WishlistController controller, {
+    Key? key,
+  }) {
+    final String image = game['image_url'] ?? '';
+    final String title = game['title'] ?? 'No Title';
+    final double original = (game['original_price'] ?? 0).toDouble();
+    final double discounted = (game['price'] ?? 0).toDouble();
+    final int gameId = game['id'];
+
+    return Container(
+      key: key,
+      color: const Color(0xFF28384A),
+      margin: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            Get.to(
+              () => GameDetailPage(game: GameModel.fromJson(game)),
+              transition: Transition.rightToLeftWithFade,
+              duration: const Duration(milliseconds: 400),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 12.0,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4.0),
+                  child: SizedBox(
+                    width: 120,
+                    height: 70,
+                    child: Image.network(
+                      image,
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, s) =>
+                          Container(color: Colors.black26),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      _buildPriceWidget(original, discounted),
+                    ],
+                  ),
+                ),
+
+                IconButton(
+                  icon: const Icon(
+                    Icons.close,
+                    color: Colors.white38,
+                    size: 20,
+                  ),
+                  onPressed: () {
+                    controller.toggleWishlist(gameId);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyWishlist() {
+    return Center(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 800),
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.scale(scale: 0.8 + (0.2 * value), child: child),
           );
         },
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.favorite_border, size: 80, color: Colors.white24),
+            SizedBox(height: 16),
+            Text(
+              "Wishlist kamu masih kosong",
+              style: TextStyle(color: Colors.white54, fontSize: 16),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPriceWidget(double original, double discounted) {
-    final bool onSale = original > discounted;
-    final String percent = onSale
-        ? '-${((1 - (discounted / original)) * 100).toStringAsFixed(0)}%'
-        : '';
+    bool hasDiscount = original > discounted && discounted != 0;
+
     return Row(
       children: [
-        if (onSale)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            color: Colors.redAccent,
-            child: Text(
-              percent,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
-
-        const SizedBox(width: 8),
-        if (onSale)
+        if (hasDiscount) ...[
           Text(
             _toRupiah(original),
             style: const TextStyle(
-              color: Colors.grey,
-              decoration: TextDecoration.lineThrough,
               fontSize: 12,
+              color: Colors.white54,
+              decoration: TextDecoration.lineThrough,
             ),
           ),
-
-        const SizedBox(width: 8),
+          const SizedBox(width: 8),
+        ],
         Text(
           _toRupiah(discounted),
           style: TextStyle(
-            color: onSale ? Colors.greenAccent : Colors.white,
-            fontWeight: FontWeight.bold,
             fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: hasDiscount ? const Color(0xFFBEEE11) : Colors.white,
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildWishlistItem(BuildContext context, Map<String, dynamic> item) {
-    final String image = item['image'];
-    final String title = item['title'];
-    final double original = item['originalPrice'];
-    final double discounted = item['discountedPrice'];
-
-    const Color itemColor = Color(0xFF28384A);
-
-    return Container(
-      color: itemColor,
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4.0),
-            child: SizedBox(
-              width: 120,
-              height: 70,
-              child: Image.asset(
-                image,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: Colors.grey.shade700,
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.error, color: Colors.white70),
-                  );
-                },
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _buildPriceWidget(original, discounted),
-              ],
-            ),
-          ),
-
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.grey, size: 20),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Hapus $title dari Wishlist!')),
-              );
-            },
-          ),
-        ],
-      ),
     );
   }
 }
